@@ -305,7 +305,13 @@ size and unit. The barcode never gives a price.
 - Known limits: iPhone (Safari) has no built-in barcode reader, so it gets the number field only; Open Food Facts is mostly food and may not know many Thai products; not yet tried on a real phone camera
 - Not done in this run: README still lacks the barcode feature and the Open Food Facts privacy/CSP note (waits for "mark as completed")
 
+### Phase 7 — Shop-app screenshots read correctly (2026-12-01)
+5 real Shopee/Lazada product-page screenshots filled junk names, and both Hi-Q milk pages filled
+the free gift's value (฿1,250 / ฿750) as the price.
+- [x] M1: Extractor fixes in js/ocr-extract.js (screenshot mode): title = best block of 1-3 wrapped lines with shop-app text, banners and leading [tags] dropped; gift value, instalment, "off with Promo", min-spend and saving lines never give a price; "B" glued to a shop-format amount counts as ฿ (screenshots only); size and pack read from the title only (pack word กล่อง, up to 500). 5 real screenshots added to tests/ocr-extract-test.html (33 cases ALL PASS); QA probes fixed (Extra/Live/Save/Cap in names, B2000 model numbers, banner lines taken as the title)
+
 ## In Progress
+- [ ] M2: Screenshots read at full size in grayscale (js/app.js), real end-to-end check of the 5 screenshots in the app, ?v= bump, dist/ synced
 
 ## Pending
 

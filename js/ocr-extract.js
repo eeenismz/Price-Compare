@@ -26,10 +26,17 @@
   // "pack 6", "แพ็ค 6"
   var PACK_C1 = '(?:pack|แพ็ค|แพค)\\s?(\\d{1,3})(?!\\d)';
   // "6 pack", "6 ขวด", "(6 ชิ้น)"
-  var PACK_C2 = '(^|[^\\d.,])(\\d{1,3})[\\s-]?(?:pack|แพ็ค|แพค|ขวด|ชิ้น|cans?|bottles?)(?![A-Za-z])';
+  var PACK_C2 = '(^|[^\\d.,])(\\d{1,3})[\\s-]?(?:pack|แพ็ค|แพค|ขวด|ชิ้น|กล่อง|cans?|bottles?)(?![A-Za-z])';
 
   // Lines about shipping, sold counts, ratings or vouchers never carry the item price.
-  var PRICE_EXCLUDE_RE = /\b(?:shipping|delivery|sold|ratings?|vouchers?|coupons?)\b|ค่าส่ง|ส่งฟรี|ขายแล้ว|รีวิว|โค้ด|คูปอง|ส่วนลด/i;
+  // Also: gift values ("มูลค่า 750 บาท"), savings, instalments ("฿269.06 x 12 เดือน") and promo/min-spend lines.
+  var PRICE_EXCLUDE_RE = /\b(?:shipping|delivery|sold|ratings?|vouchers?|coupons?|coins?|min\.? ?spend|off with|save up)\b|\d\s?off\b|\bcap\s?[฿B]\s?\d|\bextra\b.*\b(?:off|coins?)\b|pay ?later|ค่าส่ง|ส่งฟรี|ขายแล้ว|รีวิว|โค้ด|คูปอง|ส่วนลด|มูลค่า|ประหยัด|เดือน|ผ่อน/i;
+  // Sold counts ("ขายแล้ว 259 ชิ้น") are never the item's size or pack
+  var SOLD_RE = /\bsold\b|ขายแล้ว/i;
+  // A line that would join a title but is really a banner, gift or store line ("1L Special", "Free gift ...")
+  var NOT_TITLE_RE = /\b(?:gift|stores?|delivered)\b|แถม|ร้าน/i;
+  // Shop-app text around the title on Shopee/Lazada product pages. Screenshot names skip these lines.
+  var APP_TEXT_RE = /\b(?:shop now|official stores?|exclusive|overview|product details|recommendat\w*|fulfilled|authentic|repurchased|campaign|min\.? ?spend|best price|add to|top \d|payday\w*|coins?)\b|\bextra\b.*\boff\b|pay ?later|ดูทั้งหมด|คะแนนสินค้า|คืนเงิน|ซื้อโดยใช้|เพิ่มไปยังรถเข็น|ช้อป|ซ้อป|เดือน|มูลค่า/i;
   // UI chrome and store names: never the product name.
   var NOT_NAME_RE = /\b(?:add to cart|buy now|free shipping|shipping|delivery|shopee|lazada|mall|sold|ratings?|reviews?|vouchers?|coupons?|follow|chat)\b|ซื้อเลย|ตะกร้า|ส่งฟรี|ค่าส่ง|ร้านค้า|ขายแล้ว|รีวิว|โค้ด|คูปอง|ส่วนลด|ติดตาม|แชท|%/i;
   // "-27%" or the Thai "ลด 27%" sale marker
@@ -99,9 +106,18 @@
   }
 
   // Finds every amount with a currency marker in one line.
-  function scanPrices(text, cur) {
+  function scanPrices(text, cur, mode) {
     var values = [], range = false, m;
-    priceRegexes(cur).forEach(function (re) {
+    var list = priceRegexes(cur);
+    if (mode === 'screenshot' && cur === CURRENCIES.THB) {
+      // Shop-app screenshots: Tesseract reads ฿ as "B" ("B2,981" on the Buy button). Only a B glued to a
+      // well-formed amount counts; "B2.085k", "B5K" and "Plan B 2" do not. Camera photos keep the strict rule.
+      // Shop format only (comma thousands, or under 1,000), and never on a line holding a size: "Model B2000 100g".
+      if (!new RegExp(SIZE_SRC, 'i').test(text)) {
+        list.push(new RegExp('(^|[^A-Za-z0-9])B(\\d{1,3}(?:,\\d{3})+(?:\\.\\d{2})?|\\d{1,3}(?:\\.\\d{2})?)(?![\\dA-Za-z.,])', 'g'));
+      }
+    }
+    list.forEach(function (re) {
       while ((m = re.exec(text)) !== null) {
         var after = text.slice(m.index + m[0].length);
         // "฿99 - ฿149" or "฿99-149" is a range, not a price. "-27%" right after a price is a sale tag.
@@ -125,7 +141,7 @@
     var cands = [], range = false;
     lines.forEach(function (line, i) {
       if (PRICE_EXCLUDE_RE.test(line.text)) return;       // shipping, sold, vouchers...
-      var sc = scanPrices(line.text, cur);
+      var sc = scanPrices(line.text, cur, mode);
       if (sc.range) range = true;
       sc.values.forEach(function (v) { cands.push({ value: v, idx: i }); });
     });
@@ -184,11 +200,53 @@
       if (sorted[1] && sorted[0].h < 1.2 * sorted[1].h) return null;
       return sorted[0].text;
     }
-    // Screenshot: first name-like line that is long enough to be a product title.
-    for (var i = 0; i < ok.length; i++) {
-      if (ok[i].text.length >= 12) return ok[i].text;
+    var block = findTitleBlock(lines, cur);
+    return block ? cleanTitle(block.map(function (i) { return lines[i].text; }).join(' ')) : null;
+  }
+
+  // Letters left once size/pack/price text is removed: how much "title" a line holds
+  function titleScore(t, cur) {
+    return count(stripNoise(t, cur), BASE_LETTER_RE);
+  }
+
+  // Screenshot title: the run of title-like lines (a title wraps onto 2-3 lines) holding the most letters.
+  // Returns line indexes, or null. Status bar, banners and app buttons usually lose on letter count.
+  function findTitleBlock(lines, cur) {
+    var best = null, bestScore = 0;
+    function similar(a, b) {                     // wrapped title lines share a text height (within 25%)
+      if (!a.h || !b.h) return true;
+      return Math.min(a.h, b.h) / Math.max(a.h, b.h) >= 0.75;
     }
-    return null;
+    function neighborOk(i) {                     // a wrapped line may hold OCR'd "%" ("x6" read as "%6")
+      var t = lines[i].text;
+      if (t.length > 80 || APP_TEXT_RE.test(t) || NOT_TITLE_RE.test(t) || /^\d/.test(t) || NOT_NAME_RE.test(t.replace(/%/g, ''))) return false;
+      var letters = count(t, LETTERISH_RE) + count(t, /\s/g);
+      return letters / t.length >= 0.6 && titleScore(t, cur) >= 3;
+    }
+    lines.forEach(function (line, i) {
+      if (line.text.length < 12 || APP_TEXT_RE.test(line.text) || NOT_TITLE_RE.test(line.text) ||
+          startsWithSize(line.text) || !isNameLine(line.text, cur)) return;
+      var start = i, end = i;
+      while (end - start < 2 && start > 0 && similar(lines[start - 1], line) && neighborOk(start - 1)) start--;
+      while (end - start < 2 && end < lines.length - 1 && similar(lines[end + 1], line) && neighborOk(end + 1)) end++;
+      var idx = [], score = 0;
+      for (var k = start; k <= end; k++) { idx.push(k); score += titleScore(lines[k].text, cur); }
+      if (score > bestScore) { best = idx; bestScore = score; }
+    });
+    return best;
+  }
+
+  // "1L Special Banner Today": a line that opens with a size is a banner, not a title ("3M Tape" is fine)
+  function startsWithSize(t) {
+    var m = new RegExp(SIZE_SRC, 'i').exec(t);
+    return !!m && m.index === 0 && m[1] === '';
+  }
+
+  // Drops OCR junk and shop tags in front ("๐41๑[| [New] ", "[ฟรี!ของแถม] ") and a cut-off "..." at the end
+  function cleanTitle(t) {
+    var s = t.replace(/^(?:[^A-Za-zÀ-ɏก-ฮเ-ไ\[]|\[[^\]]*\])+/, '');
+    s = s.replace(/(?:\s*[|]|\s*(?:\.{2,}|…))+\s*$/, '').replace(/\s+/g, ' ').trim();
+    return s.length >= 3 ? s : null;
   }
 
   // ---------- Size and pack ----------
@@ -220,11 +278,13 @@
     return t;
   }
 
-  function findSize(lines) {
+  // allowed (optional) = line indexes to read; screenshots read the title only, so banners can't conflict.
+  function findSize(lines, allowed) {
     var found = [], bad = false;
     lines.forEach(function (line, i) {
+      if (allowed && allowed.indexOf(i) < 0) return;
       var text = sizeText(lines, i);
-      if (PROMO_RE.test(text)) return; // promo lines never carry the item's size
+      if (PROMO_RE.test(text) || SOLD_RE.test(text)) return; // promo and sold-count lines never carry the item's size
       var re = new RegExp(SIZE_SRC, 'gi'), m;
       while ((m = re.exec(text)) !== null) {
         var v = parseSize(m[2]);
@@ -241,18 +301,20 @@
   }
 
   // Pack count for ml/l/g/kg sizes. No count written = null (no pack signal; the form keeps its own default).
-  function findPackCount(lines) {
+  // maxPack: 100 for photos; screenshot titles name whole cases ("(162 กล่อง)"), so they allow up to 500.
+  function findPackCount(lines, allowed, maxPack) {
     var ok = {}, bad = false;
-    lines.forEach(function (line) {
+    lines.forEach(function (line, i) {
+      if (allowed && allowed.indexOf(i) < 0) return;
       var t = line.text;
-      if (PROMO_RE.test(t)) return; // "ซื้อ 2 ขวด ลดเพิ่ม 10%" is a promo, not a 2-bottle pack
+      if (PROMO_RE.test(t) || SOLD_RE.test(t)) return; // "ซื้อ 2 ขวด ลดเพิ่ม 10%" is a promo, not a 2-bottle pack
       // Loose patterns ("x6", "6 x 330ml"): out-of-range numbers are just ignored ("x 330ml").
       groups(t, PACK_A, 2).concat(groups(t, PACK_B, 2)).forEach(function (n) {
-        if (n >= 2 && n <= 100) ok[n] = true;
+        if (n >= 2 && n <= maxPack) ok[n] = true;
       });
       // Explicit keywords ("pack 6", "6 ขวด"): an out-of-range count means we cannot trust it.
       groups(t, PACK_C1, 1).concat(groups(t, PACK_C2, 2)).forEach(function (n) {
-        if (n >= 2 && n <= 100) ok[n] = true;
+        if (n >= 2 && n <= maxPack) ok[n] = true;
         else bad = true;
       });
     });
@@ -277,15 +339,26 @@
     out.name = findName(L, mode, cur);
     out.price = cur ? findPrice(L, cur, mode) : null;
 
-    var size = findSize(L);
+    // Screenshots: size and pack come from the title (plus a unit-only line right under it, "410" / "ml")
+    var allowed = null;
+    if (mode === 'screenshot') {
+      allowed = findTitleBlock(L, cur);
+      if (allowed) {
+        var after = allowed[allowed.length - 1] + 1;
+        if (after < L.length && UNIT_ONLY_RE.test(L[after].text)) allowed = allowed.concat([after]);
+      }
+    }
+    var size = findSize(L, allowed);
     if (size) {
       if (size.unit === 'piece' || size.unit === 'sheet') {
         // For pieces/sheets the count IS the size. An "x N" next to it is too unclear, so drop the size.
         // No pack signal here, so packCount stays null.
-        var hasX = L.some(function (l) { return !PROMO_RE.test(l.text) && new RegExp(PACK_A, 'i').test(l.text); });
+        var hasX = L.some(function (l, i) {
+          return (!allowed || allowed.indexOf(i) >= 0) && !PROMO_RE.test(l.text) && new RegExp(PACK_A, 'i').test(l.text);
+        });
         if (hasX) size = null;
       } else {
-        out.packCount = findPackCount(L);
+        out.packCount = findPackCount(L, allowed, mode === 'screenshot' ? 500 : 100);
       }
     }
     if (size) {
