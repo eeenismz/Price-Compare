@@ -26,7 +26,9 @@
   // "pack 6", "แพ็ค 6"
   var PACK_C1 = '(?:pack|แพ็ค|แพค)\\s?(\\d{1,3})(?!\\d)';
   // "6 pack", "6 ขวด", "(6 ชิ้น)"
-  var PACK_C2 = '(^|[^\\d.,])(\\d{1,3})[\\s-]?(?:pack|แพ็ค|แพค|ขวด|ชิ้น|กล่อง|cans?|bottles?)(?![A-Za-z])';
+  var PACK_C2 = '(^|[^\\d.,])(\\d{1,3})[\\s-]?(?:pack|แพ็ค|แพค|ขวด|ชิ้น|cans?|bottles?)(?![A-Za-z])';
+  // "(162 กล่อง)": boxes in a whole case. Screenshot titles only, where a case can hold up to 500 boxes.
+  var PACK_BOX = '(^|[^\\d.,])(\\d{1,3})\\s?กล่อง';
 
   // Lines about shipping, sold counts, ratings or vouchers never carry the item price.
   // Also: gift values ("มูลค่า 750 บาท"), savings, instalments ("฿269.06 x 12 เดือน") and promo/min-spend lines.
@@ -112,9 +114,10 @@
     if (mode === 'screenshot' && cur === CURRENCIES.THB) {
       // Shop-app screenshots: Tesseract reads ฿ as "B" ("B2,981" on the Buy button). Only a B glued to a
       // well-formed amount counts; "B2.085k", "B5K" and "Plan B 2" do not. Camera photos keep the strict rule.
-      // Shop format only (comma thousands, or under 1,000), and never on a line holding a size: "Model B2000 100g".
+      // Strict shop format only: comma thousands or 2 decimals ("B2,981", "B387.29"). "Vitamin B12", "Size B500"
+      // and "B59" stay blank. Never on a line holding a size: "Model B2,000 100g".
       if (!new RegExp(SIZE_SRC, 'i').test(text)) {
-        list.push(new RegExp('(^|[^A-Za-z0-9])B(\\d{1,3}(?:,\\d{3})+(?:\\.\\d{2})?|\\d{1,3}(?:\\.\\d{2})?)(?![\\dA-Za-z.,])', 'g'));
+        list.push(new RegExp('(^|[^A-Za-z0-9])B(\\d{1,3}(?:,\\d{3})+(?:\\.\\d{2})?|\\d{1,3}\\.\\d{2})(?![\\dA-Za-z.,])', 'g'));
       }
     }
     list.forEach(function (re) {
@@ -244,6 +247,9 @@
 
   // Drops OCR junk and shop tags in front ("๐41๑[| [New] ", "[ฟรี!ของแถม] ") and a cut-off "..." at the end
   function cleanTitle(t) {
+    // A shop tag near the start means whatever OCR put in front of it is junk: "Perel [New] REDMAGIC"
+    var tag = /^[^\[\]]{0,10}\[[^\]]*\]\s*/.exec(t);
+    if (tag && t.length > tag[0].length) t = t.slice(tag[0].length);
     var s = t.replace(/^(?:[^A-Za-zÀ-ɏก-ฮเ-ไ\[]|\[[^\]]*\])+/, '');
     s = s.replace(/(?:\s*[|]|\s*(?:\.{2,}|…))+\s*$/, '').replace(/\s+/g, ' ').trim();
     return s.length >= 3 ? s : null;
@@ -301,8 +307,9 @@
   }
 
   // Pack count for ml/l/g/kg sizes. No count written = null (no pack signal; the form keeps its own default).
-  // maxPack: 100 for photos; screenshot titles name whole cases ("(162 กล่อง)"), so they allow up to 500.
-  function findPackCount(lines, allowed, maxPack) {
+  // boxes: screenshot titles name whole cases ("(162 กล่อง)"), so a box count may go up to 500 there.
+  // Every other pack count keeps the 2-100 range.
+  function findPackCount(lines, allowed, boxes) {
     var ok = {}, bad = false;
     lines.forEach(function (line, i) {
       if (allowed && allowed.indexOf(i) < 0) return;
@@ -310,14 +317,24 @@
       if (PROMO_RE.test(t) || SOLD_RE.test(t)) return; // "ซื้อ 2 ขวด ลดเพิ่ม 10%" is a promo, not a 2-bottle pack
       // Loose patterns ("x6", "6 x 330ml"): out-of-range numbers are just ignored ("x 330ml").
       groups(t, PACK_A, 2).concat(groups(t, PACK_B, 2)).forEach(function (n) {
-        if (n >= 2 && n <= maxPack) ok[n] = true;
+        if (n >= 2 && n <= 100) ok[n] = true;
       });
       // Explicit keywords ("pack 6", "6 ขวด"): an out-of-range count means we cannot trust it.
       groups(t, PACK_C1, 1).concat(groups(t, PACK_C2, 2)).forEach(function (n) {
-        if (n >= 2 && n <= maxPack) ok[n] = true;
+        if (n >= 2 && n <= 100) ok[n] = true;
         else bad = true;
       });
     });
+    if (boxes) {
+      lines.forEach(function (line, i) {
+        if (allowed && allowed.indexOf(i) < 0) return;
+        if (PROMO_RE.test(line.text) || SOLD_RE.test(line.text)) return;
+        groups(line.text, PACK_BOX, 2).forEach(function (n) {
+          if (n >= 2 && n <= 500) ok[n] = true;
+          else bad = true;
+        });
+      });
+    }
     var keys = Object.keys(ok);
     if (bad || keys.length > 1) return null;   // conflicting counts
     return keys.length ? Number(keys[0]) : null;  // no count found = no pack signal
@@ -358,7 +375,7 @@
         });
         if (hasX) size = null;
       } else {
-        out.packCount = findPackCount(L, allowed, mode === 'screenshot' ? 500 : 100);
+        out.packCount = findPackCount(L, allowed, mode === 'screenshot');
       }
     }
     if (size) {

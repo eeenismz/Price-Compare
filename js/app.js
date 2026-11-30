@@ -1404,15 +1404,49 @@
         canvas.width = Math.round(w * scale);
         canvas.height = Math.round(h * scale);
         var ctx = canvas.getContext('2d');
-        // Colored text on colored banners (red price on pink) reads better as gray. Older Safari ignores
-        // ctx.filter, which just means the colored image is read as before.
-        if (screenshot) ctx.filter = 'grayscale(1) contrast(1.4)';
+        var useFilter = screenshot && canvasFilterWorks();
+        if (useFilter) ctx.filter = 'grayscale(1) contrast(1.4)';
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        if (screenshot && !useFilter) grayContrast(ctx, canvas.width, canvas.height);
         resolve(canvas);
       };
       img.onerror = function () { reject(new Error('Could not decode photo')); };
       img.src = url;
     });
+  }
+
+  // Colored text on colored banners (red price on pink) reads better as gray with more contrast.
+  // Chrome's ctx.filter gave the best OCR on real Shopee/Lazada screenshots; Safari ignores ctx.filter
+  // (no error), so it is tested once on a 1-pixel red canvas and grayContrast() does the same by hand there.
+  var canvasFilterOk = null;
+  function canvasFilterWorks() {
+    if (canvasFilterOk === null) {
+      try {
+        var c = document.createElement('canvas');
+        c.width = c.height = 1;
+        var x = c.getContext('2d');
+        x.filter = 'grayscale(1)';
+        x.fillStyle = '#f00';
+        x.fillRect(0, 0, 1, 1);
+        var p = x.getImageData(0, 0, 1, 1).data;
+        canvasFilterOk = p[0] === p[1] && p[1] === p[2]; // red came out gray = the filter ran
+      } catch (e) {
+        canvasFilterOk = false;
+      }
+    }
+    return canvasFilterOk;
+  }
+
+  function grayContrast(ctx, w, h) {
+    var data = ctx.getImageData(0, 0, w, h);
+    var px = data.data;
+    for (var i = 0; i < px.length; i += 4) {
+      var gray = 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]; // same weights as CSS grayscale()
+      var v = (gray - 128) * 1.4 + 128;                                     // same as CSS contrast(1.4)
+      v = v < 0 ? 0 : v > 255 ? 255 : v;
+      px[i] = px[i + 1] = px[i + 2] = v;
+    }
+    ctx.putImageData(data, 0, 0);
   }
 
   // "Set" means the extractor returned something usable. null, undefined, blank and NaN all count as nothing.

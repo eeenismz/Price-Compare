@@ -311,6 +311,45 @@
       ],
       expect: { name: 'ข้าวหอมมะลิ ตราฉัตร 1 กก.', price: 129, unitSize: 1, unitOfMeasure: 'kg', packCount: null }
     },
+    {
+      title: 'ADV Screenshot: B-words that are not prices ("Vitamin B12", "Size B500", "Plan B99", "Gift B750") stay blank',
+      mode: 'screenshot', currency: 'THB',
+      lines: [
+        { text: 'Brand Multivitamin Daily Tablets', h: 30 },
+        { text: 'Vitamin B12', h: 20 },
+        { text: 'Size B500 Option B2 SKU B100', h: 20 },
+        { text: 'Plan B99', h: 20 },
+        { text: 'Gift B750', h: 20 }
+      ],
+      expect: { price: null }
+    },
+    {
+      title: 'ADV Screenshot: "pack 300" is out of range, only "N กล่อง" may go past 100',
+      mode: 'screenshot', currency: 'THB',
+      lines: [
+        { text: 'Brand Fresh Milk Plain 1L pack 300', h: 30 },
+        { text: '฿2,990', h: 40 }
+      ],
+      expect: { price: 2990, unitSize: 1, unitOfMeasure: 'l', packCount: null }
+    },
+    {
+      title: 'ADV Photo: "6 กล่อง" is not a pack on camera photos (box counts are a screenshot-title rule)',
+      mode: 'photo', currency: 'THB',
+      lines: [
+        { text: 'นมจืด ยูเอชที 1 ลิตร 6 กล่อง', h: 20 },
+        { text: '฿189', h: 50 }
+      ],
+      expect: { price: 189, unitSize: 1, unitOfMeasure: 'l', packCount: null }
+    },
+    {
+      title: 'REAL screenshot/THB: OCR junk word before a "[New]" tag is dropped with the tag',
+      mode: 'screenshot', currency: 'THB',
+      lines: [
+        { text: 'Perel [New] REDMAGIC 11S Pro |', h: 51 },
+        { text: 'Snapdragon 8 Elite Gen 5 Leading Ver. | Aq...', h: 52 }
+      ],
+      expect: { name: 'REDMAGIC 11S Pro | Snapdragon 8 Elite Gen 5 Leading Ver. | Aq' }
+    },
     // ---------- REAL shop-app screenshots (2026-12-01): full-size grayscale Tesseract output, copied as-is ----------,
     {
       title: "REAL screenshot/THB: Shopee Hi-Q 162 boxes: gift value ฿1,250 ignored, Buy-button \"B2,981\" is the price, size and pack from the title",
