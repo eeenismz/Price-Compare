@@ -309,9 +309,10 @@ size and unit. The barcode never gives a price.
 5 real Shopee/Lazada product-page screenshots filled junk names, and both Hi-Q milk pages filled
 the free gift's value (฿1,250 / ฿750) as the price.
 - [x] M1: Extractor fixes in js/ocr-extract.js (screenshot mode): title = best block of 1-3 wrapped lines with shop-app text, banners and leading [tags] dropped; gift value, instalment, "off with Promo", min-spend and saving lines never give a price; "B" glued to a shop-format amount counts as ฿ (screenshots only); size and pack read from the title only (pack word กล่อง, up to 500). 5 real screenshots added to tests/ocr-extract-test.html (33 cases ALL PASS); QA probes fixed (Extra/Live/Save/Cap in names, B2000 model numbers, banner lines taken as the title)
+- [x] M2: Screenshots (upload/paste) are read at up to 3000px in grayscale with extra contrast (js/app.js); camera photos unchanged. End-to-end in the real app: Hi-Q 162 boxes = ฿2,981 / 180 ml / pack 162, Hi-Q 108 boxes = ฿2,199 / 180 ml / pack 108, keyboard = ฿1,686.40, monitor riser and phone = name only (price left blank). 2-4 s per screenshot; old fixtures read the same as before. Assets ?v=7a1, dist/ synced, all test pages pass
+- Known limit: Lazada prices whose ฿ is read as "8" ("8387.29") stay blank unless the Buy button price is readable too
 
 ## In Progress
-- [ ] M2: Screenshots read at full size in grayscale (js/app.js), real end-to-end check of the 5 screenshots in the app, ?v= bump, dist/ synced
 
 ## Pending
 

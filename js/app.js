@@ -1232,6 +1232,9 @@
   var OCR_SCRIPT_SRC = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR_SCRIPT_SRI = 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F';
   var OCR_MAX_SIDE = 1600;      // long side of the photo is shrunk to this before OCR (keeps phones fast)
+  // Shop-app screenshots are tall (1290x2796 on an iPhone): shrunk to 1600 the red prices and the ฿ sign
+  // were lost, so screenshots keep (nearly) full size and are read in grayscale with extra contrast.
+  var OCR_SCREENSHOT_MAX_SIDE = 3000;
   var OCR_SLOW_MS = 12000;      // after this, the status line says the first scan is still downloading the reader
   var OCR_GIVE_UP_MS = 45000;   // after this, the scan counts as a failure and the worker is stopped
   var OCR_FIRST_GIVE_UP_MS = 90000; // longer limit until one scan has worked: the first one also downloads the reader on mobile data
@@ -1383,9 +1386,10 @@
     showIdle();
   }
 
-  // Decode the photo and draw it onto a canvas whose long side is at most OCR_MAX_SIDE.
-  // Small photos are never enlarged.
-  function photoToCanvas(url) {
+  // Decode the photo and draw it onto a canvas whose long side is at most OCR_MAX_SIDE
+  // (OCR_SCREENSHOT_MAX_SIDE + grayscale for screenshots). Small photos are never enlarged.
+  function photoToCanvas(url, mode) {
+    var screenshot = mode === 'screenshot';
     return new Promise(function (resolve, reject) {
       var img = new Image();
       img.onload = function () {
@@ -1395,11 +1399,15 @@
           reject(new Error('Photo has no pixels'));
           return;
         }
-        var scale = Math.min(1, OCR_MAX_SIDE / Math.max(w, h));
+        var scale = Math.min(1, (screenshot ? OCR_SCREENSHOT_MAX_SIDE : OCR_MAX_SIDE) / Math.max(w, h));
         var canvas = document.createElement('canvas');
         canvas.width = Math.round(w * scale);
         canvas.height = Math.round(h * scale);
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        var ctx = canvas.getContext('2d');
+        // Colored text on colored banners (red price on pink) reads better as gray. Older Safari ignores
+        // ctx.filter, which just means the colored image is read as before.
+        if (screenshot) ctx.filter = 'grayscale(1) contrast(1.4)';
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         resolve(canvas);
       };
       img.onerror = function () { reject(new Error('Could not decode photo')); };
@@ -1592,7 +1600,7 @@
       showFailure();
     }, ocrReaderReady ? OCR_GIVE_UP_MS : OCR_FIRST_GIVE_UP_MS);
 
-    photoToCanvas(ocrObjectUrl)
+    photoToCanvas(ocrObjectUrl, mode)
       .then(function (canvas) {
         // Cancelled or replaced while downscaling: stop here so this stale scan
         // doesn't queue a useless recognize on the next scan's worker
