@@ -313,6 +313,11 @@ the free gift's value (฿1,250 / ฿750) as the price.
 - [x] Whole-run tech review: ship after fixes, no blockers. Fixed all 3 warnings: B-as-฿ only in strict shop format ("B2,981", "B387.29"; "Vitamin B12", "B500", "B59" stay blank); Safari ignores ctx.filter, so it gets the same grayscale/contrast done by hand (Chrome keeps the filter, which read the real screenshots best); only "N กล่อง" in a screenshot title may exceed 100 packs, and photos no longer read กล่อง. OCR junk in front of a "[New]" tag is dropped. Tests 37 cases ALL PASS, all 7 images re-checked in the real app, assets ?v=7a3, dist/ synced
 - Known limits: Lazada prices whose ฿ is read as "8" ("8387.29") stay blank unless the Buy button price is readable too; not yet tried on a real iPad/iPhone (Safari uses the hand-made grayscale, which left the Hi-Q 108 box price blank in a Chrome simulation)
 
+### Phase 7b — iPhone/iPad read screenshots like the Mac (autopilot run, 2026-12-02)
+On the iPhone the Hi-Q 108-box screenshot left the price blank: Safari ignores the canvas grayscale filter, and the hand-made fallback was 1 brightness step off on ~10% of pixels, enough to read "฿2,199" as "82 199".
+- [x] M1: The hand-made grayscale now rounds like Chrome (js/app.js grayContrast): 99.99% of 140,864 test colours match, all 7 test images give identical fields on the Chrome and the Safari path through the real app (Hi-Q 108 = ฿2,199 / 180 ml / ×108 on both). Independent QA proved the Safari path really runs. Tests 37 ALL PASS, assets ?v=7b1, dist/ synced. Still to do: re-test on a real iPhone/iPad
+- [x] M2 (experiment, nothing shipped): re-reading the Lazada price line enlarged (2-4×), English-only or black/white never turns the leading "8" back into ฿ ("8387.29", "835,990.00") and sometimes changes the digits ("835,930.00"), so it could only add wrong prices. Monitor riser and phone prices stay blank by design
+
 ## In Progress
 
 ## Pending

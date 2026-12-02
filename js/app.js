@@ -1437,14 +1437,17 @@
     return canvasFilterOk;
   }
 
+  // Rounds exactly like Chrome's filter (measured 2026-12-02 on real screenshots): the gray value is
+  // rounded first, then the contrast result is rounded down. Plain float maths was off by 1 step on ~10% of
+  // pixels, and that was enough for Tesseract on an iPhone to read "฿2,199" as "82 199".
   function grayContrast(ctx, w, h) {
+    var f32 = Math.fround; // Chrome adds the 3 channel weights in 32-bit floats
     var data = ctx.getImageData(0, 0, w, h);
     var px = data.data;
     for (var i = 0; i < px.length; i += 4) {
-      var gray = 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]; // same weights as CSS grayscale()
-      var v = (gray - 128) * 1.4 + 128;                                     // same as CSS contrast(1.4)
-      v = v < 0 ? 0 : v > 255 ? 255 : v;
-      px[i] = px[i + 1] = px[i + 2] = v;
+      var gray = Math.round(f32(f32(0.2126 * px[i]) + f32(0.7152 * px[i + 1]) + f32(0.0722 * px[i + 2])));
+      var v = Math.floor(gray * 1.4 - 51 + 1e-6); // contrast(1.4) = gray*1.4 - 0.2*255; 1e-6 keeps 201.0 from becoming 200
+      px[i] = px[i + 1] = px[i + 2] = v < 0 ? 0 : v > 255 ? 255 : v;
     }
     ctx.putImageData(data, 0, 0);
   }
