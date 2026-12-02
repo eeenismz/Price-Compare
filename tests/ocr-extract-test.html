@@ -350,6 +350,24 @@
       ],
       expect: { name: 'REDMAGIC 11S Pro | Snapdragon 8 Elite Gen 5 Leading Ver. | Aq' }
     },
+    {
+      title: 'ADV Shop: a screenshot naming both apps (e.g. a comparison post) gives no shop',
+      mode: 'screenshot', currency: 'THB',
+      lines: [
+        { text: 'Cheaper on Shopee or Lazada?', h: 30 },
+        { text: 'Brand Dish Soap Lemon 500ml', h: 30 }
+      ],
+      expect: { shop: null }
+    },
+    {
+      title: 'ADV Shop: a camera photo never gets a shop, even with a Shopee sticker in view',
+      mode: 'photo', currency: 'THB',
+      lines: [
+        { text: 'Shopee Mall', h: 20 },
+        { text: '฿59', h: 60 }
+      ],
+      expect: { shop: null }
+    },
     // ---------- REAL shop-app screenshots (2026-12-01): full-size grayscale Tesseract output, copied as-is ----------,
     {
       title: "REAL screenshot/THB: Shopee Hi-Q 162 boxes: gift value ฿1,250 ignored, Buy-button \"B2,981\" is the price, size and pack from the title",
@@ -386,7 +404,7 @@
         {"text": "แชทเลขย         เพิ่มไปยังรถเข็น                B2,981", "h": 56},
         {"text": ". J]", "h": 15}
       ],
-      expect: {"name": "นมกล่อง%6ลัง นมยูเอชที นม ไฮคิวสูตร4 3พลัส ซูเปอร์โกลด์ รสจืด180 มล (162 กล่อง)นมบก", "price": 2981, "unitSize": 180, "unitOfMeasure": "ml", "packCount": 162}
+      expect: {"name": "นมกล่อง%6ลัง นมยูเอชที นม ไฮคิวสูตร4 3พลัส ซูเปอร์โกลด์ รสจืด180 มล (162 กล่อง)นมบก", "price": 2981, "unitSize": 180, "unitOfMeasure": "ml", "packCount": 162, "shop": "Shopee"}
     },
     {
       title: "REAL screenshot/THB: Shopee Hi-Q 108 boxes: gift ฿750 and \"x 12 เดือน\" instalment ignored",
@@ -428,7 +446,7 @@
         {"text": "๐            “าฯ7               ซื้อโดยใช้โค้ด", "h": 72},
         {"text": "แชทเลข         เพิ่มไปยังรถเข็น               B2,199", "h": 56}
       ],
-      expect: {"name": "นมกล่อง ยกลัง%4ลัง นมยูเอชที นมไฮคิวสูตร4 3พลัส ซูเปอร์โกลด์ รสจืด180 มล (108 กล่อง)", "price": 2199, "unitSize": 180, "unitOfMeasure": "ml", "packCount": 108}
+      expect: {"name": "นมกล่อง ยกลัง%4ลัง นมยูเอชที นมไฮคิวสูตร4 3พลัส ซูเปอร์โกลด์ รสจืด180 มล (108 กล่อง)", "price": 2199, "unitSize": 180, "unitOfMeasure": "ml", "packCount": 108, "shop": "Shopee"}
     },
     {
       title: "REAL screenshot/THB: Lazada keyboard: 2-line title joined, \"off with Promo\" and \"Min. spend\" ignored",
@@ -461,7 +479,7 @@
         {"text": "๕                            Buy Now", "h": 53},
         {"text": "Store     Chat                   B1,686.40 (13 ต้08 พ30", "h": 59}
       ],
-      expect: {"name": "GOO0OJODOQ สําหรับเคส ipad พร้อม Magic Keyboard Wireless Bluetooth Keyboard Pr", "price": 1686.4, "unitSize": null, "unitOfMeasure": null, "packCount": null}
+      expect: {"name": "GOO0OJODOQ สําหรับเคส ipad พร้อม Magic Keyboard Wireless Bluetooth Keyboard Pr", "price": 1686.4, "unitSize": null, "unitOfMeasure": null, "packCount": null, "shop": "Lazada"}
     },
     {
       title: "REAL screenshot/THB: Lazada monitor riser: price only seen as \"8387.29\" (฿ read as 8), so it stays blank",
@@ -492,7 +510,7 @@
         {"text": "=      (9                               Add to Cart", "h": 91},
         {"text": "Store      Chat", "h": 25}
       ],
-      expect: {"name": "Dual Screen Adjustable Monitor Riser Shelf", "price": null, "unitSize": null, "unitOfMeasure": null, "packCount": null}
+      expect: {"name": "Dual Screen Adjustable Monitor Riser Shelf", "price": null, "unitSize": null, "unitOfMeasure": null, "packCount": null, "shop": "Lazada"}
     },
     {
       title: "REAL screenshot/THB: Lazada phone: \"[New]\" tag dropped, \"16+512GB\" banner is not a size, \"Extra B500 Off\" ignored",
@@ -530,7 +548,7 @@
         {"text": "BN      2                                Add to Cart", "h": 76},
         {"text": "Store    Chat", "h": 25}
       ],
-      expect: {"name": "REDMAGIC 11S Pro | Snapdragon 8 Elite Gen 5 Leading Ver. | Aq", "price": null, "unitSize": null, "unitOfMeasure": null, "packCount": null}
+      expect: {"name": "REDMAGIC 11S Pro | Snapdragon 8 Elite Gen 5 Leading Ver. | Aq", "price": null, "unitSize": null, "unitOfMeasure": null, "packCount": null, "shop": "Lazada"}
     }
   ];
 

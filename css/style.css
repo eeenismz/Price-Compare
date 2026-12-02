@@ -305,6 +305,39 @@ button { cursor: pointer; }
   overflow-wrap: anywhere;
 }
 
+.o-shop {
+  display: inline-block;
+  margin: 0 6px 2px 0;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  vertical-align: baseline;
+}
+
+/* "Same product as" and "Shorter" chips under Product */
+.name-help { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.name-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.name-chips { display: contents; }
+.name-help-label { color: var(--muted); font-size: 12px; font-weight: 700; }
+.name-chip {
+  max-width: 100%;
+  min-height: 36px;
+  padding: 6px 12px;
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.name-shorten { align-self: flex-start; border-style: dashed; }
+#item-name-label:focus { outline: none; } /* takes focus after a name chip on phones, so the keyboard stays down */
+
 .o-detail {
   display: block;
   font-size: 14px;
@@ -582,8 +615,9 @@ button { cursor: pointer; }
   border: 0;
 }
 
-/* The heading takes focus when the sheet opens on phones (keeps the keyboard down); no ring for that */
-.sheet-head h2:focus:not(:focus-visible) { outline: none; }
+/* The heading takes focus when the sheet opens on phones (keeps the keyboard down). It is not a control,
+   so it never shows a ring (Chrome counts a script-moved focus as keyboard focus and would draw one). */
+.sheet-head h2:focus { outline: none; }
 
 /* Magnifier badge on the thumbnail: it opens the full-size viewer */
 .thumb-zoom {

@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=8b1">
+<link rel="stylesheet" href="css/style.css?v=8c2">
 </head>
 <body>
 
@@ -146,9 +146,17 @@
       <form id="item-form" novalidate>
 
         <div class="field">
-          <label for="item-name">Product</label>
+          <label for="item-name" id="item-name-label" tabindex="-1">Product</label>
           <input type="text" id="item-name" name="item-name" required autocomplete="off" enterkeyhint="next">
           <p class="field-error" id="name-error" hidden>Please enter a product name</p>
+          <!-- Offers only compare when their names match exactly, so close matches to saved products are offered here -->
+          <div class="name-help" id="name-help" hidden>
+            <div class="name-suggest" id="name-suggest" hidden>
+              <span class="name-help-label">Same product as</span>
+              <span class="name-chips" id="name-suggest-list"></span>
+            </div>
+            <button type="button" class="name-chip name-shorten" id="name-shorten" hidden><span class="name-help-label">Shorter:</span> <span id="name-shorten-text"></span></button>
+          </div>
         </div>
 
         <div class="field-row">
@@ -182,11 +190,18 @@
         <!-- Pack, shipping and promotion stay behind one disclosure. The summary line shows any value that is set. -->
         <div class="more-wrap">
           <button type="button" class="more-toggle" id="more-toggle" aria-expanded="false" aria-controls="more-panel">
-            <span>Pack, shipping, promotion <small id="more-summary">none set</small></span>
+            <span>Shop, pack, shipping, promotion <small id="more-summary">none set</small></span>
             <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
           </button>
 
           <div class="more-panel" id="more-panel" hidden>
+            <div class="field">
+              <label for="item-shop">Shop <span class="optional">(optional)</span></label>
+              <input type="text" id="item-shop" name="item-shop" maxlength="40" autocomplete="off" list="shop-list" placeholder="Shopee, Lazada, Big C…" enterkeyhint="done">
+              <datalist id="shop-list"></datalist>
+              <p class="hint">Shown on the offer, so you know where to buy it. Filled from a Shopee or Lazada screenshot.</p>
+            </div>
+
             <div class="field">
               <label for="item-pack-count" id="pack-label">Pack count</label>
               <div class="stepper" role="group" aria-labelledby="pack-label">
@@ -288,8 +303,8 @@
   <button type="button" id="toast-undo" class="toast-undo">Undo</button>
 </div>
 
-<script src="js/ocr-extract.js?v=8b1"></script>
-<script src="js/barcode.js?v=8b1"></script>
-<script src="js/app.js?v=8b1"></script>
+<script src="js/ocr-extract.js?v=8c2"></script>
+<script src="js/barcode.js?v=8c2"></script>
+<script src="js/app.js?v=8c2"></script>
 </body>
 </html>

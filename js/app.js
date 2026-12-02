@@ -55,6 +55,9 @@
     // shippingFee is optional but must be valid if present
     if (item.shippingFee !== undefined && item.shippingFee !== null && (typeof item.shippingFee !== 'number' || isNaN(item.shippingFee) || item.shippingFee < 0)) return false;
 
+    // shop is optional free text; a bad value is dropped, not the whole offer
+    if (item.shop !== undefined && typeof item.shop !== 'string') delete item.shop;
+
     // Check promo object
     if (!item.promo || typeof item.promo !== 'object') return false;
     if (typeof item.promo.type !== 'string' || !PROMO_TYPES[item.promo.type]) return false;
@@ -158,6 +161,13 @@
   var viewerReturnFocus = null;
   var priceHintEl = document.getElementById('price-hint');
   var priceHintViewBtn = document.getElementById('price-hint-view');
+  var shopInput = document.getElementById('item-shop');
+  var shopList = document.getElementById('shop-list');
+  var nameHelpEl = document.getElementById('name-help');
+  var nameSuggestEl = document.getElementById('name-suggest');
+  var nameSuggestList = document.getElementById('name-suggest-list');
+  var nameShortenBtn = document.getElementById('name-shorten');
+  var nameShortenText = document.getElementById('name-shorten-text');
 
   // Screen-reader message. Cleared first so the same words twice in a row are still read out.
   function announce(msg) {
@@ -693,10 +703,12 @@
     if (pack > 1) parts.push('pack ' + pack);
     if (parseFloat(shippingInput.value) > 0) parts.push('shipping');
     if (promoSelect.value !== 'none') parts.push('promo');
+    if (shopInput.value.trim() !== '') parts.unshift(shopInput.value.trim());
     moreSummary.textContent = parts.length ? parts.join(', ') : 'none set';
   }
 
   packCountInput.addEventListener('input', updateMoreSummary);
+  shopInput.addEventListener('input', updateMoreSummary);
   shippingInput.addEventListener('input', updateMoreSummary);
 
   // The stepper buttons. A tap is a real edit, so it also clears the "from photo" flag on Pack.
@@ -745,7 +757,10 @@
     fieldErrorEls.forEach(function (el) { el.hidden = true; });
     resetCaptureBar(); // Add, Cancel edit, Clear all and form reset all end any photo card and its "from photo" flags
     hideAddedNote();
+    refreshShopList();
+    updateNameHelp();
     updatePreview();
+    updateMoreSummary();
   }
 
   function hideAddedNote() {
@@ -767,6 +782,7 @@
     setUnitMeasureValue(item.unitOfMeasure);
     packCountInput.value = item.packCount;
     shippingInput.value = item.shippingFee || '';
+    shopInput.value = item.shop || '';
     promoSelect.value = item.promo.type;
     updatePromoUI();
 
@@ -785,6 +801,8 @@
     sheetTitle.textContent = 'Edit an offer';
 
     updatePreview();
+    updateMoreSummary();
+    updateNameHelp();
     openSheet(priceInput);
   }
 
@@ -882,6 +900,7 @@
       promo.y = readNumber(secondFixedYInput.value);
     }
 
+    var shop = shopInput.value.trim().slice(0, 40);
     var wasEditing = !!editingId; // resetForm() below clears editingId, so read it first
     // A new offer read from a screenshot keeps the sheet open on phones, ready for the next screenshot
     var fromScreenshot = !editingId && captureKind === 'photo' && ocrLastMode === 'screenshot' &&
@@ -897,6 +916,7 @@
         existing.packCount = packCount;
         existing.shippingFee = shippingFee;
         existing.promo = promo;
+        if (shop) existing.shop = shop; else delete existing.shop;
         lastChangedId = existing.id;
       }
     } else {
@@ -910,6 +930,7 @@
         shippingFee: shippingFee,
         promo: promo
       };
+      if (shop) newItem.shop = shop; // only stored when set, so old and new saves look the same
       items.push(newItem);
       lastChangedId = newItem.id;
     }
@@ -1177,6 +1198,13 @@
           badge.className = 'badge';
           badge.textContent = 'Best value';
           labelSpan.appendChild(badge);
+        }
+
+        if (item.shop) {
+          var shopSpan = document.createElement('span');
+          shopSpan.className = 'o-shop';
+          shopSpan.textContent = item.shop;
+          labelSpan.appendChild(shopSpan);
         }
 
         var derivedLabel = getDerivedLabel(item);
@@ -1542,7 +1570,7 @@
 
   // The form wrapper that holds each photo-fillable field (the unit pills use their own wrapper)
   function photoWrappers() {
-    return [nameInput, priceInput, shippingInput, unitSizeInput, packCountInput]
+    return [nameInput, priceInput, shippingInput, unitSizeInput, packCountInput, shopInput]
       .map(function (el) { return el.closest('.field'); })
       .concat([unitMeasureGroup.closest('.unit-compact-wrap')]);
   }
@@ -1611,7 +1639,8 @@
       { input: nameInput, value: fillPrevName }, // blank, or the name a barcode replaced
       { input: priceInput, value: '' },
       { input: unitSizeInput, value: '' },
-      { input: packCountInput, value: '1' }
+      { input: packCountInput, value: '1' },
+      { input: shopInput, value: '' }
     ].forEach(function (fill) {
       if (!fill.input.closest('.field').classList.contains('prefilled')) return;
       fill.input.value = fill.value;
@@ -1630,6 +1659,128 @@
     updateUnitSizeWarning();
     updatePreview();
   }
+
+  // ---------- Shop list and product-name help ----------
+  // The shop box suggests every shop already used, plus the two shop apps
+  function refreshShopList() {
+    var seen = {};
+    shopList.textContent = '';
+    ['Shopee', 'Lazada'].concat(items.map(function (i) { return i.shop || ''; })).forEach(function (s) {
+      if (!s || seen[s.toLowerCase()]) return;
+      seen[s.toLowerCase()] = true;
+      var opt = document.createElement('option');
+      opt.value = s;
+      shopList.appendChild(opt);
+    });
+  }
+
+  // The part of a name that says what the product is: no [tags], (counts), sizes or "x6"-style packs.
+  // A single x only counts as a pack after a space or at the start, so "Max" keeps its x.
+  function nameCore(name) {
+    return name
+      .replace(/\[[^\]]*\]|\([^)]*\)/g, ' ')
+      .replace(/(^|[^A-Za-z])[x×%]\s?\d+\s?(?:ลัง|แพ็ค|แพค|ชิ้น|กล่อง|ขวด|pcs|pc|packs|pack)?(?![A-Za-z])/gi, '$1 ')
+      .replace(/(^|[^A-Za-z])\d+(?:[.,]\d+)?\s?(?:ml|มล\.?|ltr|l|ลิตร|kg|กก\.?|g|กรัม)(?![A-Za-z])/gi, '$1 ')
+      .replace(/(?:\.{2,}|…)\s*$/, '')
+      .replace(/[\s|,\-]+$/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  // Letter pairs of a name (works for Thai, which has no spaces between words)
+  function letterPairs(s) {
+    var t = s.toLowerCase().replace(/\s+/g, '');
+    var out = {};
+    for (var i = 0; i < t.length - 1; i++) {
+      var p = t.substr(i, 2);
+      out[p] = (out[p] || 0) + 1;
+    }
+    return { pairs: out, count: Math.max(0, t.length - 1) };
+  }
+
+  // How much of the shorter name (its core) is found inside the longer one: 1 = all of it.
+  // A long shop title fully contains the short name saved for the same product ("Nescafe Gold" in
+  // "Nescafe Gold Refill 200g"), while another brand of the same kind shares only the category words
+  // (Dettol vs Lifebuoy Hand Wash: 0.54, two Thai dish soaps: 0.81). Measured on real pairs 2026-12-03.
+  function nameSimilarity(a, b) {
+    var A = letterPairs(nameCore(a)), B = letterPairs(nameCore(b));
+    // A short core ("Milk", "Oil", "Rice") fits inside too many other names to be trusted
+    if (Math.min(A.count, B.count) < 5) return 0;
+    var shared = 0;
+    Object.keys(A.pairs).forEach(function (p) {
+      if (B.pairs[p]) shared += Math.min(A.pairs[p], B.pairs[p]);
+    });
+    return shared / Math.min(A.count, B.count);
+  }
+
+  // Saved product names that look like the one in the box (best first, at most 3)
+  function similarProducts(name) {
+    return productNameOrder
+      .filter(function (n) { return n !== name; })
+      .map(function (n) { return { name: n, score: nameSimilarity(name, n) }; })
+      .filter(function (m) { return m.score >= 0.9; })
+      .sort(function (a, b) { return b.score - a.score; })
+      .slice(0, 3)
+      .map(function (m) { return m.name; });
+  }
+
+  // A shop title cut down to brand + product: drops [tags], (counts), sizes, "x6"-style packs and a cut-off "...".
+  // Size and pack live in their own fields, so the name doesn't need them.
+  function shortenName(name) {
+    var s = nameCore(name);
+    if (s.length > 40) {
+      var cut = s.lastIndexOf(' ', 40);
+      s = s.slice(0, cut > 15 ? cut : 40).trim();
+    }
+    return s;
+  }
+
+  function chipLabel(name) {
+    return name.length > 42 ? name.slice(0, 41) + '…' : name;
+  }
+
+  // Shows "Same product as" chips for close saved names and a "Shorter" chip for long names.
+  // Nothing shows when the name already matches a saved product exactly.
+  function updateNameHelp() {
+    var name = nameInput.value.trim();
+    nameSuggestList.textContent = '';
+    var exact = productNameOrder.indexOf(name) !== -1;
+    var matches = (name && !exact) ? similarProducts(name) : [];
+    matches.forEach(function (n) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'name-chip';
+      b.textContent = chipLabel(n);
+      b.title = n;
+      b.setAttribute('aria-label', 'Same product as ' + n);
+      b.addEventListener('click', function () { useName(n, 'Product set to ' + n + '. This offer joins that comparison.'); });
+      nameSuggestList.appendChild(b);
+    });
+    nameSuggestEl.hidden = matches.length === 0;
+
+    var short = (name && !exact) ? shortenName(name) : '';
+    var offerShort = short.length >= 3 && short.length <= name.length - 8;
+    nameShortenText.textContent = offerShort ? short : '';
+    nameShortenBtn.hidden = !offerShort;
+    nameHelpEl.hidden = nameSuggestEl.hidden && nameShortenBtn.hidden;
+  }
+
+  // A chip tap is the user's own choice of name: it drops the "from photo" flag and can't be replaced by a barcode
+  function useName(name, message) {
+    nameInput.value = name;
+    namePrefilled = false;
+    clearPhotoFlag(nameInput.closest('.field'));
+    updateNameHelp(); // rebuilds the chips, so the tapped one is gone: focus needs a new home
+    if (isWide()) nameInput.focus();
+    else document.getElementById('item-name-label').focus(); // phones: no keyboard
+    announce(message);
+  }
+
+  nameShortenBtn.addEventListener('click', function () {
+    var short = nameShortenText.textContent;
+    if (short) useName(short, 'Product name shortened to ' + short + '.');
+  });
+  nameInput.addEventListener('input', updateNameHelp);
 
   // ---------- "Price not read" hint ----------
   // Outlines the empty Price box and offers the photo. It never focuses the field, so no keyboard pops up.
@@ -1769,6 +1920,9 @@
         fillFromPhoto(packCountInput, pack)) {
       filledCount++;
     }
+
+    // The shop is a bonus: it never counts toward "filled" and is only written into an empty box
+    if (isSet(ex.shop) && shopInput.value.trim() === '') fillFromPhoto(shopInput, String(ex.shop));
 
     updateUnitSizeWarning();
     updatePreview();
@@ -2201,7 +2355,7 @@
 
   // A "from photo" flag clears as soon as the user edits that field. Our own fills dispatch
   // untrusted events (isTrusted is false), so they never clear the flags they just set.
-  [nameInput, priceInput, shippingInput, unitSizeInput, packCountInput].forEach(function (input) {
+  [nameInput, priceInput, shippingInput, unitSizeInput, packCountInput, shopInput].forEach(function (input) {
     input.addEventListener('input', function (e) {
       if (e.isTrusted) clearPhotoFlag(input.closest('.field'));
     });

@@ -340,9 +340,24 @@
     return keys.length ? Number(keys[0]) : null;  // no count found = no pack signal
   }
 
+  // ---------- Shop ----------
+  // Which shop app a screenshot comes from, from words only that app shows. Both or neither = null.
+  // "SPaylLater" is how Tesseract reads Shopee's SPayLater; Lazada pages carry LazMall / LazFlash and
+  // the "Shop Now & Pay Later! Apply Now!" line, and their tab row ends in "Recommendation(s)".
+  var SHOPEE_RE = /shopee|spayl*\s?later|ช้อปปี้/i;
+  var LAZADA_RE = /lazada|laz\s?mall|laz\s?f\w{0,2}ash|pay later! apply now|recommendat/i;
+
+  function findShop(lines) {
+    var text = lines.map(function (l) { return l.text; }).join('\n');
+    var shopee = SHOPEE_RE.test(text);
+    var lazada = LAZADA_RE.test(text);
+    if (shopee === lazada) return null;
+    return shopee ? 'Shopee' : 'Lazada';
+  }
+
   // ---------- Main ----------
   function extract(lines, opts) {
-    var out = { name: null, price: null, unitSize: null, unitOfMeasure: null, packCount: null };
+    var out = { name: null, price: null, unitSize: null, unitOfMeasure: null, packCount: null, shop: null };
     opts = opts || {};
     var mode = opts.mode === 'screenshot' ? 'screenshot' : 'photo';
     var cur = Object.prototype.hasOwnProperty.call(CURRENCIES, opts.currency) ? CURRENCIES[opts.currency] : null;
@@ -354,6 +369,7 @@
     if (!L.length) return out;
 
     out.name = findName(L, mode, cur);
+    if (mode === 'screenshot') out.shop = findShop(L); // a shelf photo has no shop app to name
     out.price = cur ? findPrice(L, cur, mode) : null;
 
     // Screenshots: size and pack come from the title (plus a unit-only line right under it, "410" / "ml")
