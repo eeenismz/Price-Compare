@@ -75,9 +75,11 @@ Requires a PHP server (7.4 or newer; production runs 7.4). The only PHP is
 ### Deploying
 
 - Upload `dist/`. After changing any CSS or JS, bump the `?v=` stamp on every
-  asset link in `index.php` (currently `?v=8d1`), or Cloudflare and browsers
+  asset link in `index.php` (currently `?v=8d2`), or Cloudflare and browsers
   keep serving the old file for hours.
 - Camera barcode scanning needs HTTPS (or localhost).
+- iPhone and iPad need iOS/iPadOS 15.5 or newer: the sheet and the photo viewer rely on the `inert`
+  attribute to keep the page behind them out of reach.
 - The app contacts outside sites only in these cases:
   - Fonts from Google Fonts on every page load.
   - First photo: the Tesseract.js script and engine from `cdn.jsdelivr.net`,

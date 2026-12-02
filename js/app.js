@@ -60,6 +60,7 @@
 
     // shop is optional free text; a bad value is dropped, not the whole offer
     if (item.shop !== undefined && typeof item.shop !== 'string') delete item.shop;
+    else if (typeof item.shop === 'string') item.shop = item.shop.slice(0, 40); // same limit as the form
 
     // Check promo object
     if (!item.promo || typeof item.promo !== 'object') return false;
@@ -70,6 +71,14 @@
       if (typeof item.promo.x !== 'number' || isNaN(item.promo.x) || item.promo.x < 0) return false;
     } else if (item.promo.type === 'secondFixed') {
       if (typeof item.promo.y !== 'number' || isNaN(item.promo.y) || item.promo.y < 0) return false;
+    }
+
+    // A stored discount as big as the order would make this offer free and win every comparison (the form
+    // never allows that), so such a discount is dropped
+    if (item.discount > 0) {
+      var full = computeItemPrice({ price: item.price, unitSize: item.unitSize, unitOfMeasure: item.unitOfMeasure,
+        packCount: item.packCount, shippingFee: item.shippingFee || 0, promo: item.promo });
+      if (item.discount >= full.totalCost) delete item.discount;
     }
 
     return true;
@@ -606,6 +615,7 @@
 
   function closeSheet() {
     closeBarcodeCamera(); // never leave the camera running behind a closed sheet
+    hideAddedNote(); // its Undo belongs to this visit of the sheet only
     var returnTo = sheetReturnFocus;
     var wasOpen = sheetOpen;
     sheetOpen = false;
@@ -784,6 +794,7 @@
     if (!item) return;
 
     resetCaptureBar(); // the form is about to show this item's values, so any photo marks no longer apply
+    hideAddedNote(); // an "Added … Undo" line from an earlier add must not act on this edit
     fieldErrorEls.forEach(function (el) { el.hidden = true; }); // errors from an earlier failed submit don't apply to this item
     editingId = id;
     namePrefilled = false; // this is the offer's own name, not the remembered one
@@ -2046,6 +2057,8 @@
   addedUndoBtn.addEventListener('click', function () {
     var id = addedNoteId;
     hideAddedNote();
+    if (!id) return;
+    if (editingId === id) resetForm(); // never leave the form editing an offer that is gone
     var before = items.length;
     items = items.filter(function (i) { return i.id !== id; });
     if (items.length === before) return;

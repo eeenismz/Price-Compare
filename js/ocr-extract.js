@@ -343,9 +343,9 @@
   // ---------- Shop ----------
   // Which shop app a screenshot comes from, from words only that app shows. Both or neither = null.
   // "SPaylLater" is how Tesseract reads Shopee's SPayLater; Lazada pages carry LazMall / LazFlash and
-  // the "Shop Now & Pay Later! Apply Now!" line, and their tab row ends in "Recommendation(s)".
+  // the "Shop Now & Pay Later! Apply Now!" line. (A plain "Recommendations" tab is not Lazada-only.)
   var SHOPEE_RE = /shopee|spayl*\s?later|ช้อปปี้/i;
-  var LAZADA_RE = /lazada|laz\s?mall|laz\s?f\w{0,2}ash|pay later! apply now|recommendat/i;
+  var LAZADA_RE = /lazada|laz\s?mall|laz\s?f\w{0,2}ash|pay later! apply now/i;
 
   function findShop(lines) {
     var text = lines.map(function (l) { return l.text; }).join('\n');
