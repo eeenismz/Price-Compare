@@ -55,6 +55,9 @@
     // shippingFee is optional but must be valid if present
     if (item.shippingFee !== undefined && item.shippingFee !== null && (typeof item.shippingFee !== 'number' || isNaN(item.shippingFee) || item.shippingFee < 0)) return false;
 
+    // discount is optional money off the whole order; a bad value is dropped, not the whole offer
+    if (item.discount !== undefined && !(typeof item.discount === 'number' && isFinite(item.discount) && item.discount > 0)) delete item.discount;
+
     // shop is optional free text; a bad value is dropped, not the whole offer
     if (item.shop !== undefined && typeof item.shop !== 'string') delete item.shop;
 
@@ -183,6 +186,8 @@
   var priceError = document.getElementById('price-error');
   var shippingInput = document.getElementById('item-shipping');
   var shippingError = document.getElementById('shipping-error');
+  var discountInput = document.getElementById('item-discount');
+  var discountError = document.getElementById('discount-error');
 
   var unitSizeInput = document.getElementById('item-unit-size');
   var unitSizeError = document.getElementById('unit-size-error');
@@ -211,7 +216,7 @@
   var secondFixedYError = document.getElementById('second-fixed-y-error');
 
   // Every inline field error, so a reset or a fresh edit can clear them all at once
-  var fieldErrorEls = [nameError, priceError, unitSizeError, shippingError, bundleNError, bundleXError, secondFixedYError];
+  var fieldErrorEls = [nameError, priceError, unitSizeError, shippingError, discountError, bundleNError, bundleXError, secondFixedYError];
 
   // Amounts (price, size, shipping, bundle X, second price) above this are treated as typos, not real values
   var MAX_AMOUNT = 1000000000;
@@ -305,17 +310,40 @@
 
   unitSizeInput.addEventListener('input', updateUnitSizeWarning);
 
+  // A throwaway item from the form as it is now, or null while price, size or the promo's own fields are incomplete.
+  // Used by the live preview and by the discount check.
+  function buildFormItem() {
+    var price = parseFloat(priceInput.value);
+    var size = parseFloat(unitSizeInput.value);
+    var promoType = promoSelect.value;
+    var promo = { type: promoType };
+    if (promoType === 'fixedBundle') {
+      var n = parseInt(bundleNInput.value, 10);
+      var x = parseFloat(bundleXInput.value);
+      if (!n || n < 1 || isNaN(x) || x < 0) return null;
+      promo.n = n;
+      promo.x = x;
+    } else if (promoType === 'secondFixed') {
+      var y = parseFloat(secondFixedYInput.value);
+      if (isNaN(y) || y < 0) return null;
+      promo.y = y;
+    }
+    if (isNaN(price) || isNaN(size) || size <= 0) return null;
+    return {
+      price: price,
+      unitSize: size,
+      unitOfMeasure: getUnitMeasureValue(),
+      packCount: parseFloat(packCountInput.value) || 1,
+      shippingFee: parseFloat(shippingInput.value) || 0,
+      discount: parseFloat(discountInput.value) || 0,
+      promo: promo
+    };
+  }
+
   // Live preview of the computed price per base unit
   function updatePreview() {
-    var price = parseFloat(priceInput.value);
-    var shipping = parseFloat(shippingInput.value) || 0;
-    var size = parseFloat(unitSizeInput.value);
-    var pack = parseFloat(packCountInput.value) || 1;
-    var unit = getUnitMeasureValue();
-    var promoType = promoSelect.value;
-
     var unitLabel;
-    var family = UNIT_INFO[unit].family;
+    var family = UNIT_INFO[getUnitMeasureValue()].family;
     if (family === 'volume') {
       unitLabel = '100ml';
     } else if (family === 'mass') {
@@ -327,41 +355,11 @@
     // Update the unit label in the preview
     previewReadoutUnit.textContent = '/ ' + unitLabel;
 
-    // Build a throwaway item from current form state
-    var promo = { type: promoType };
-    if (promoType === 'fixedBundle') {
-      var n = parseInt(bundleNInput.value, 10);
-      var x = parseFloat(bundleXInput.value);
-      if (!n || n < 1 || isNaN(x) || x < 0) {
-        // Incomplete promo
-        previewReadoutValue.innerHTML = '<span class="dash">—</span>';
-        return;
-      }
-      promo.n = n;
-      promo.x = x;
-    } else if (promoType === 'secondFixed') {
-      var y = parseFloat(secondFixedYInput.value);
-      if (isNaN(y) || y < 0) {
-        previewReadoutValue.innerHTML = '<span class="dash">—</span>';
-        return;
-      }
-      promo.y = y;
-    }
-
-    // Check for incomplete required fields
-    if (isNaN(price) || isNaN(size) || size <= 0) {
+    var tmpItem = buildFormItem();
+    if (!tmpItem) {
       previewReadoutValue.innerHTML = '<span class="dash">—</span>';
       return;
     }
-
-    var tmpItem = {
-      price: price,
-      unitSize: size,
-      unitOfMeasure: unit,
-      packCount: pack,
-      shippingFee: shipping,
-      promo: promo
-    };
 
     var pricing = computeItemPrice(tmpItem);
     var val = pricing.pricePerBaseUnit.toFixed(2);
@@ -369,7 +367,7 @@
   }
 
   // Wire up preview updates to all relevant inputs
-  [priceInput, shippingInput, unitSizeInput, packCountInput, promoSelect, bundleNInput, bundleXInput, secondFixedYInput].forEach(function (el) {
+  [priceInput, shippingInput, discountInput, unitSizeInput, packCountInput, promoSelect, bundleNInput, bundleXInput, secondFixedYInput].forEach(function (el) {
     el.addEventListener('input', updatePreview);
     el.addEventListener('change', updatePreview);
   });
@@ -444,6 +442,8 @@
     }
 
     totalCost += item.shippingFee || 0;
+    // A voucher or code takes money off the whole order. Never below 0 (the form also blocks that).
+    totalCost = Math.max(0, totalCost - (item.discount || 0));
 
     // Normalize per 100 base units for volume/mass, per 1 for piece/sheet
     var costPerBaseUnit = totalCost / totalBaseUnits;
@@ -535,6 +535,15 @@
   function appendShippingNote(detail, item) {
     if (item.shippingFee > 0) {
       return detail + ' (incl. ' + item.shippingFee.toFixed(0) + ' shipping)';
+    }
+    return detail;
+  }
+
+  // Append the discount to the listing detail: "(−50 discount)". Coins can be fractional, so 2 decimals then.
+  function appendDiscountNote(detail, item) {
+    if (item.discount > 0) {
+      var d = item.discount % 1 === 0 ? item.discount.toFixed(0) : item.discount.toFixed(2);
+      return detail + ' (\u2212' + d + ' discount)';
     }
     return detail;
   }
@@ -702,6 +711,7 @@
     var pack = parseInt(packCountInput.value, 10);
     if (pack > 1) parts.push('pack ' + pack);
     if (parseFloat(shippingInput.value) > 0) parts.push('shipping');
+    if (parseFloat(discountInput.value) > 0) parts.push('discount');
     if (promoSelect.value !== 'none') parts.push('promo');
     if (shopInput.value.trim() !== '') parts.unshift(shopInput.value.trim());
     moreSummary.textContent = parts.length ? parts.join(', ') : 'none set';
@@ -709,6 +719,7 @@
 
   packCountInput.addEventListener('input', updateMoreSummary);
   shopInput.addEventListener('input', updateMoreSummary);
+  discountInput.addEventListener('input', updateMoreSummary);
   shippingInput.addEventListener('input', updateMoreSummary);
 
   // The stepper buttons. A tap is a real edit, so it also clears the "from photo" flag on Pack.
@@ -783,6 +794,7 @@
     packCountInput.value = item.packCount;
     shippingInput.value = item.shippingFee || '';
     shopInput.value = item.shop || '';
+    discountInput.value = item.discount || '';
     promoSelect.value = item.promo.type;
     updatePromoUI();
 
@@ -795,7 +807,7 @@
 
     expandedId = null; // the Edit / Remove reveal goes away once the sheet is open
     // Open the disclosure when this offer has a pack, shipping or promotion to show
-    setMoreOpen(item.packCount > 1 || item.shippingFee > 0 || item.promo.type !== 'none');
+    setMoreOpen(item.packCount > 1 || item.shippingFee > 0 || item.discount > 0 || item.promo.type !== 'none');
     submitBtn.textContent = 'Save changes';
     cancelBtn.hidden = false;
     sheetTitle.textContent = 'Edit an offer';
@@ -834,6 +846,17 @@
       ok: function () { return isAmount(readNumber(unitSizeInput.value), false); } },
     { input: shippingInput, error: shippingError, inMore: true,
       ok: function () { return shippingInput.value.trim() === '' || isAmount(readNumber(shippingInput.value), true); } },
+    { input: discountInput, error: discountError, inMore: true,
+      ok: function () {
+        if (discountInput.value.trim() === '') return true;
+        var d = readNumber(discountInput.value);
+        if (!isAmount(d, true)) return false;
+        // Must be less than what the order costs before it (price with promo + shipping)
+        var formItem = buildFormItem();
+        if (!formItem) return true; // price/size errors show on their own fields
+        formItem.discount = 0;
+        return d < computeItemPrice(formItem).totalCost;
+      } },
     { input: bundleNInput, error: bundleNError, inMore: true, promo: 'fixedBundle',
       ok: function () { var n = parseInt(bundleNInput.value, 10); return isFinite(n) && n >= 1; } },
     { input: bundleXInput, error: bundleXError, inMore: true, promo: 'fixedBundle',
@@ -882,6 +905,7 @@
     var unitOfMeasure = getUnitMeasureValue();
     var packCount = parseInt(packCountInput.value, 10);
     var shippingFee = shippingInput.value.trim() === '' ? 0 : readNumber(shippingInput.value);
+    var discount = discountInput.value.trim() === '' ? 0 : readNumber(discountInput.value);
     var promoType = promoSelect.value;
 
     if (!packCount || packCount < 1) {
@@ -917,6 +941,7 @@
         existing.shippingFee = shippingFee;
         existing.promo = promo;
         if (shop) existing.shop = shop; else delete existing.shop;
+        if (discount > 0) existing.discount = discount; else delete existing.discount;
         lastChangedId = existing.id;
       }
     } else {
@@ -931,6 +956,7 @@
         promo: promo
       };
       if (shop) newItem.shop = shop; // only stored when set, so old and new saves look the same
+      if (discount > 0) newItem.discount = discount;
       items.push(newItem);
       lastChangedId = newItem.id;
     }
@@ -1220,6 +1246,9 @@
         var detail = buildListingDetail(item);
         if (item.shippingFee > 0) {
           detail = appendShippingNote(detail, item);
+        }
+        if (item.discount > 0) {
+          detail = appendDiscountNote(detail, item);
         }
         detailSpan.textContent = detail;
         labelSpan.appendChild(detailSpan);

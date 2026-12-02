@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=8c2">
+<link rel="stylesheet" href="css/style.css?v=8d1">
 </head>
 <body>
 
@@ -219,6 +219,13 @@
             </div>
 
             <div class="field">
+              <label for="item-discount">&minus; Discount / voucher <span class="optional">(optional)</span></label>
+              <input type="number" id="item-discount" name="item-discount" inputmode="decimal" step="0.01" min="0" placeholder="0">
+              <p class="hint">Money off the whole order: a voucher, shop code or coins. Taken off before the price per unit.</p>
+              <p class="field-error" id="discount-error" hidden>Enter a discount of 0 or more, smaller than the order total</p>
+            </div>
+
+            <div class="field">
               <label for="item-promo">Promotion</label>
               <select id="item-promo" name="item-promo">
                 <option value="none">No promotion</option>
@@ -228,7 +235,7 @@
                 <option value="fixedBundle">Fixed bundle price</option>
                 <option value="secondFixed">Second item at a fixed price</option>
               </select>
-              <p class="hint">Price above is the sticker price for one purchase. We work out the real cost per unit.</p>
+              <p class="hint">Price above is the sticker price for one purchase. We work out the real cost per unit, after shipping and any discount.</p>
               <p class="hint" id="promo-helper"></p>
             </div>
 
@@ -303,8 +310,8 @@
   <button type="button" id="toast-undo" class="toast-undo">Undo</button>
 </div>
 
-<script src="js/ocr-extract.js?v=8c2"></script>
-<script src="js/barcode.js?v=8c2"></script>
-<script src="js/app.js?v=8c2"></script>
+<script src="js/ocr-extract.js?v=8d1"></script>
+<script src="js/barcode.js?v=8d1"></script>
+<script src="js/app.js?v=8d1"></script>
 </body>
 </html>
