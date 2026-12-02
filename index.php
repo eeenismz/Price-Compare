@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=7b2">
+<link rel="stylesheet" href="css/style.css?v=8a1">
 </head>
 <body>
 
@@ -53,7 +53,7 @@
   <!-- Add / edit sheet: bottom sheet on phones, side column at 900px and up -->
   <section class="sheet" id="item-sheet" role="dialog" aria-labelledby="sheet-title" aria-modal="false">
     <div class="sheet-head">
-      <h2 id="sheet-title">Add an offer</h2>
+      <h2 id="sheet-title" tabindex="-1">Add an offer</h2>
       <button type="button" class="icon-btn sheet-close" id="sheet-close" aria-label="Close">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
@@ -61,9 +61,23 @@
 
     <div class="sheet-body">
 
+      <!-- One live region that is always on the page: screen readers announce what is written into it -->
+      <p class="sr-only" id="sheet-live" aria-live="polite"></p>
+
+      <!-- After an offer from a screenshot is added the sheet stays open for the next one; this line says so -->
+      <div class="added-note" id="added-note" hidden>
+        <p class="added-note-text"><span class="added-check" aria-hidden="true">&#10003;</span> <span id="added-note-text">Offer added</span></p>
+        <div class="added-note-actions">
+          <button type="button" class="btn-status-sm added-next" id="added-next">Next screenshot</button>
+          <button type="button" class="btn-status-sm" id="added-undo">Undo</button>
+          <button type="button" class="btn-status-sm" id="added-done">Done</button>
+        </div>
+      </div>
+
       <!-- Photo-assisted entry: chips sit above the form, the status card replaces them while a photo is attached -->
       <div id="capture-idle">
         <div class="capture-bar">
+          <button type="button" class="chip-btn" id="upload-btn">Use a screenshot</button>
           <button type="button" class="chip-btn" id="snap-btn">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/>
@@ -71,7 +85,6 @@
             </svg>
             Scan price tag
           </button>
-          <button type="button" class="chip-btn" id="upload-btn">Use a screenshot</button>
           <button type="button" class="chip-btn" id="barcode-btn">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
               <path d="M4 6v12M7.5 6v12M11 6v12M13.5 6v12M17 6v12M20 6v12"/>
@@ -246,6 +259,9 @@
     <button type="button" class="cam" id="dock-cam" aria-label="Scan a price tag">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.2"/></svg>
     </button>
+    <button type="button" class="cam" id="dock-shot" aria-label="Add from a screenshot">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2.5"/><circle cx="9.5" cy="9" r="1.8"/><path d="M20 15l-4.5-4.5L6 20"/></svg>
+    </button>
     <button type="button" class="add" id="dock-add"><span class="plus" aria-hidden="true">+</span> Add offer</button>
   </div>
 </div>
@@ -255,8 +271,8 @@
   <button type="button" id="toast-undo" class="toast-undo">Undo</button>
 </div>
 
-<script src="js/ocr-extract.js?v=7b2"></script>
-<script src="js/barcode.js?v=7b2"></script>
-<script src="js/app.js?v=7b2"></script>
+<script src="js/ocr-extract.js?v=8a1"></script>
+<script src="js/barcode.js?v=8a1"></script>
+<script src="js/app.js?v=8a1"></script>
 </body>
 </html>

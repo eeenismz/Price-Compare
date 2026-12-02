@@ -319,6 +319,13 @@ On the iPhone the Hi-Q 108-box screenshot left the price blank: Safari ignores t
 - [x] M2 (experiment, nothing shipped): re-reading the Lazada price line enlarged (2-4×), English-only or black/white never turns the leading "8" back into ฿ ("8387.29", "835,990.00") and sometimes changes the digits ("835,930.00"), so it could only add wrong prices. Monitor riser and phone prices stay blank by design
 - [x] Whole-run tech review: ship. Added from it: if the hand-made grayscale fails (canvas memory on an older iPhone) the scan reads the colour image instead of failing; the 99.99% Chrome match is noted in the code. Re-checked all 7 images on both paths, assets ?v=7b2, dist/ synced
 
+### Phase 8 — Faster adding, viewer, same product, shop, discount (autopilot run, 2026-12-02)
+From the user's iPhone test plus the PO/BA review. User answers: compares both in shops and from screenshots; wants the shop shown if it can be detected; wants vouchers/discounts counted.
+- [x] M1: No layout jump and fewer taps. On phones the sheet no longer focuses Price on open (the keyboard popped up, then the screenshot picker closed it and left iPhone Safari's layout shifted); the heading takes focus instead. Re-centring a field only runs while the keyboard is up; the keyboard is put away before a picker opens. New dock button goes straight to the screenshot picker. After adding an offer from a screenshot the sheet stays open with "Added. Next screenshot of …?" (Next screenshot / Undo / Done); typed, photo, barcode and edit adds still close it. "Use a screenshot" is the first chip; the paste hint is hidden on phones. 24-check phone flow test + QA pass (wide screen, edit, Escape, barcode, undo edges), ?v=8a1. Not done: designer's optional "read-only summary instead of the form" (only if the fields still feel annoying). Needs the user's iPhone check
+- [ ] M2: Screenshot viewer + "Price not read" hint
+- [ ] M3: "Same product as …?" suggestions, shorter name, shop label
+- [ ] M4: Discount ฿ (voucher) in the per-unit price, README update
+
 ## In Progress
 
 ## Pending

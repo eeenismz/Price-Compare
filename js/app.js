@@ -141,6 +141,20 @@
   var dockEl = document.getElementById('dock');
   var dockCamBtn = document.getElementById('dock-cam');
   var dockAddBtn = document.getElementById('dock-add');
+  var dockShotBtn = document.getElementById('dock-shot');
+  var addedNoteEl = document.getElementById('added-note');
+  var addedNoteText = document.getElementById('added-note-text');
+  var addedNextBtn = document.getElementById('added-next');
+  var addedUndoBtn = document.getElementById('added-undo');
+  var addedDoneBtn = document.getElementById('added-done');
+  var addedNoteId = null; // the offer the "Offer added" line can undo
+  var sheetLive = document.getElementById('sheet-live');
+
+  // Screen-reader message. Cleared first so the same words twice in a row are still read out.
+  function announce(msg) {
+    sheetLive.textContent = '';
+    setTimeout(function () { sheetLive.textContent = msg; }, 50);
+  }
 
   var appCurrencySelect = document.getElementById('app-currency');
 
@@ -552,7 +566,14 @@
     // Phones: a plain confirmation ("Offer added") would sit over the sheet's controls, so it is dismissed. Undo is kept.
     if (!isWide() && toastUndoBtn.hidden) hideToast();
     syncSheetUI();
-    if (focusEl) focusEl.focus();
+    if (!isWide()) {
+      // Phones: no field gets focus on open, so the on-screen keyboard stays down. It used to pop up at once for
+      // Price, and picking a screenshot next closed it again, which left iPhone Safari's layout shifted.
+      // The heading takes focus instead, so a screen reader still starts inside the sheet.
+      sheetTitle.focus();
+    } else if (focusEl) {
+      focusEl.focus();
+    }
   }
 
   function closeSheet() {
@@ -576,6 +597,13 @@
   dockAddBtn.addEventListener('click', function () { openAddSheet(priceInput); });
 
   // The camera opens the sheet and goes straight to the camera (or file picker) without focusing a field
+  // The screenshot button opens the sheet and goes straight to the photo library (the main way offers arrive).
+  // .click() must run inside this tap, or iPhone Safari blocks the picker.
+  dockShotBtn.addEventListener('click', function () {
+    openAddSheet(null);
+    uploadInput.click();
+  });
+
   dockCamBtn.addEventListener('click', function () {
     openAddSheet(null);
     snapInput.click();
@@ -584,12 +612,25 @@
   sheetCloseBtn.addEventListener('click', closeSheet);
   sheetScrim.addEventListener('click', closeSheet);
 
-  // Phones: when the on-screen keyboard covers the field being typed in, scroll that field into view
+  // Phones: when the on-screen keyboard covers the field being typed in, scroll that field into view.
+  // Only while the keyboard is really up (the visible area got shorter), so a focus without a keyboard
+  // never moves the sheet.
   sheetEl.addEventListener('focusin', function (e) {
     if (!isWide() && e.target.tagName === 'INPUT') {
-      setTimeout(function () { e.target.scrollIntoView({ block: 'center' }); }, 300);
+      setTimeout(function () {
+        var vv = window.visualViewport;
+        var keyboardUp = vv ? vv.height < window.innerHeight * 0.85 : true;
+        if (keyboardUp && document.activeElement === e.target) e.target.scrollIntoView({ block: 'center' });
+      }, 300);
     }
   });
+
+  // Opening a file picker with the keyboard up makes iPhone Safari close it mid-way and leave the layout
+  // shifted, so the keyboard goes down first
+  function dropKeyboard() {
+    var el = document.activeElement;
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA')) el.blur();
+  }
 
   // The sheet follows the screen size: bottom sheet <-> side column
   if (wideMQ.addEventListener) {
@@ -693,7 +734,13 @@
     sheetTitle.textContent = 'Add an offer';
     fieldErrorEls.forEach(function (el) { el.hidden = true; });
     resetCaptureBar(); // Add, Cancel edit, Clear all and form reset all end any photo card and its "from photo" flags
+    hideAddedNote();
     updatePreview();
+  }
+
+  function hideAddedNote() {
+    addedNoteEl.hidden = true;
+    addedNoteId = null;
   }
 
   function startEdit(id) {
@@ -826,6 +873,9 @@
     }
 
     var wasEditing = !!editingId; // resetForm() below clears editingId, so read it first
+    // A new offer read from a screenshot keeps the sheet open on phones, ready for the next screenshot
+    var fromScreenshot = !editingId && captureKind === 'photo' && ocrLastMode === 'screenshot' &&
+      (ocrScanState === 'success' || ocrScanState === 'failure');
 
     if (editingId) {
       var existing = items.filter(function (i) { return i.id === editingId; })[0];
@@ -861,9 +911,21 @@
     }
 
     expandedId = null; // a saved or new offer comes back collapsed
+    var savedId = lastChangedId; // renderResults() clears lastChangedId after flashing the row
     saveState();
     resetForm();
     renderResults();
+
+    if (fromScreenshot && !isWide()) {
+      // Stays open: the name and unit are remembered, so the next screenshot of this product is 2 taps away.
+      // Undo lives in the line itself, since the toast sits behind the sheet on phones.
+      addedNoteId = savedId;
+      addedNoteText.textContent = 'Added. Next screenshot of ' + name + '?';
+      addedNoteEl.hidden = false;
+      announce('Offer added.');
+      addedNextBtn.focus(); // a button, so the keyboard stays down
+      return;
+    }
 
     // Add or Save closes the sheet. The offer is already ranked in the results behind it.
     closeSheet();
@@ -1618,6 +1680,7 @@
     var scanId = ocrScanId;
     ocrLastMode = mode;
     captureKind = 'photo';
+    hideAddedNote(); // the next screenshot has started, so "Offer added" has done its job
     barcodeEntryEl.hidden = true;
     stopBarcodeCamera();
     // A photo may be of a different product, and its card shows no barcode, so an earlier
@@ -1680,8 +1743,24 @@
     if (file) startOcrScan(file, mode);
   }
 
-  snapBtn.addEventListener('click', function () { snapInput.click(); });
-  uploadBtn.addEventListener('click', function () { uploadInput.click(); });
+  addedNextBtn.addEventListener('click', function () { dropKeyboard(); uploadInput.click(); });
+  addedDoneBtn.addEventListener('click', function () { hideAddedNote(); closeSheet(); });
+  addedUndoBtn.addEventListener('click', function () {
+    var id = addedNoteId;
+    hideAddedNote();
+    var before = items.length;
+    items = items.filter(function (i) { return i.id !== id; });
+    if (items.length === before) return;
+    syncProductNameOrder();
+    saveState();
+    renderResults();
+    announce('Offer removed.');
+    addedNextBtn.blur();
+    sheetTitle.focus(); // the line with the focused button just went away
+  });
+
+  snapBtn.addEventListener('click', function () { dropKeyboard(); snapInput.click(); });
+  uploadBtn.addEventListener('click', function () { dropKeyboard(); uploadInput.click(); });
   snapInput.addEventListener('change', function () { handlePickedFile(snapInput, 'photo'); });
   uploadInput.addEventListener('change', function () { handlePickedFile(uploadInput, 'screenshot'); });
 

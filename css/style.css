@@ -397,7 +397,7 @@ button { cursor: pointer; }
 
 .dock-in {
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
+  grid-template-columns: 56px 56px minmax(0, 1fr); /* camera, screenshot, Add offer */
   gap: 10px;
   max-width: 560px;
   margin: 0 auto;
@@ -537,6 +537,53 @@ button { cursor: pointer; }
   color: var(--muted);
   font-size: 12px;
 }
+
+/* The paste hint (Cmd/Ctrl+V) only helps with a keyboard; phones get the space back */
+@media (max-width: 899px) {
+  .capture-helper { display: none; }
+}
+
+/* "Offer added" line that keeps the sheet open for the next screenshot */
+.added-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 4px solid #2e8b57;
+  border-radius: 12px;
+}
+.added-note[hidden] { display: none; }
+.added-note-text {
+  margin: 0;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.added-check { color: #2e8b57; font-weight: 800; }
+.added-note-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.added-next { color: var(--accent); }
+
+/* Read by screen readers, not shown */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* The heading takes focus when the sheet opens on phones (keeps the keyboard down); no ring for that */
+.sheet-head h2:focus:not(:focus-visible) { outline: none; }
 
 /* Status card: processing / success / failure */
 .capture-status-card {
