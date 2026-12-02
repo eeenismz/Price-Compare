@@ -1407,7 +1407,10 @@
         var useFilter = screenshot && canvasFilterWorks();
         if (useFilter) ctx.filter = 'grayscale(1) contrast(1.4)';
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        if (screenshot && !useFilter) grayContrast(ctx, canvas.width, canvas.height);
+        if (screenshot && !useFilter) {
+          // A big screenshot can run an older iPhone out of canvas memory here; then the colour image is read as is
+          try { grayContrast(ctx, canvas.width, canvas.height); } catch (e) { console.warn('Grayscale skipped:', e); }
+        }
         resolve(canvas);
       };
       img.onerror = function () { reject(new Error('Could not decode photo')); };
@@ -1439,7 +1442,8 @@
 
   // Rounds exactly like Chrome's filter (measured 2026-12-02 on real screenshots): the gray value is
   // rounded first, then the contrast result is rounded down. Plain float maths was off by 1 step on ~10% of
-  // pixels, and that was enough for Tesseract on an iPhone to read "฿2,199" as "82 199".
+  // pixels, and that was enough for Tesseract on an iPhone to read "฿2,199" as "82 199". Now 99.99% of colours
+  // match Chrome (max diff 2, only on some mixed colours); exact for every gray. Don't chase the last 0.01%.
   function grayContrast(ctx, w, h) {
     var f32 = Math.fround; // Chrome adds the 3 channel weights in 32-bit floats
     var data = ctx.getImageData(0, 0, w, h);

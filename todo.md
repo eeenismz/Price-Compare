@@ -317,6 +317,7 @@ the free gift's value (฿1,250 / ฿750) as the price.
 On the iPhone the Hi-Q 108-box screenshot left the price blank: Safari ignores the canvas grayscale filter, and the hand-made fallback was 1 brightness step off on ~10% of pixels, enough to read "฿2,199" as "82 199".
 - [x] M1: The hand-made grayscale now rounds like Chrome (js/app.js grayContrast): 99.99% of 140,864 test colours match, all 7 test images give identical fields on the Chrome and the Safari path through the real app (Hi-Q 108 = ฿2,199 / 180 ml / ×108 on both). Independent QA proved the Safari path really runs. Tests 37 ALL PASS, assets ?v=7b1, dist/ synced. Still to do: re-test on a real iPhone/iPad
 - [x] M2 (experiment, nothing shipped): re-reading the Lazada price line enlarged (2-4×), English-only or black/white never turns the leading "8" back into ฿ ("8387.29", "835,990.00") and sometimes changes the digits ("835,930.00"), so it could only add wrong prices. Monitor riser and phone prices stay blank by design
+- [x] Whole-run tech review: ship. Added from it: if the hand-made grayscale fails (canvas memory on an older iPhone) the scan reads the colour image instead of failing; the 99.99% Chrome match is noted in the code. Re-checked all 7 images on both paths, assets ?v=7b2, dist/ synced
 
 ## In Progress
 
