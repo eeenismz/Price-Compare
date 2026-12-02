@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=8a1">
+<link rel="stylesheet" href="css/style.css?v=8b1">
 </head>
 <body>
 
@@ -126,10 +126,12 @@
 
       <!-- Status card: replaces the chips while a photo is attached -->
       <div class="capture-status-card" id="capture-status" aria-live="polite" hidden>
-        <div class="capture-thumb" id="capture-thumb">
+        <!-- Tap the thumbnail to see the photo full size and check the filled fields against it -->
+        <button type="button" class="capture-thumb" id="capture-thumb" aria-label="View the photo full size">
           <img id="capture-thumb-img" alt="">
-          <div class="scan-sweep" id="capture-scan-sweep" hidden></div>
-        </div>
+          <span class="scan-sweep" id="capture-scan-sweep" hidden></span>
+          <span class="thumb-zoom" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></span>
+        </button>
         <div class="capture-status-text">
           <div class="capture-status-title"><span class="status-dot" id="capture-status-dot"></span><span id="capture-status-text"></span></div>
           <div class="capture-status-sub" id="capture-status-sub"></div>
@@ -154,6 +156,7 @@
             <label for="item-price">Price</label>
             <input type="number" id="item-price" class="big-input" name="item-price" inputmode="decimal" step="0.01" min="0" placeholder="0.00" required enterkeyhint="next">
             <p class="field-error" id="price-error" hidden>Enter a price above 0 (up to 1,000,000,000)</p>
+            <p class="hint price-hint" id="price-hint" hidden>Not read from the photo. <button type="button" class="link-btn" id="price-hint-view">View photo</button></p>
           </div>
           <div class="field">
             <label for="item-unit-size">Size</label>
@@ -252,6 +255,20 @@
 
 </div>
 
+<!-- Full-size photo viewer: opened from the capture thumbnail. The strip at the bottom repeats what was filled. -->
+<div class="viewer" id="photo-viewer" role="dialog" aria-modal="true" aria-labelledby="viewer-title" hidden>
+  <div class="viewer-top">
+    <h2 class="viewer-title" id="viewer-title">Your photo <span class="viewer-tip">Tap to zoom</span></h2>
+    <button type="button" class="viewer-close" id="viewer-close" aria-label="Close the photo">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="viewer-scroll" id="viewer-scroll">
+    <img id="viewer-img" alt="The attached photo">
+  </div>
+  <div class="viewer-strip" id="viewer-strip" aria-label="What was filled in"></div>
+</div>
+
 <!-- Bottom dock (phones only): camera + add. Hidden while the sheet is open. -->
 <div class="scrim" id="sheet-scrim" hidden></div>
 <div class="dock" id="dock">
@@ -271,8 +288,8 @@
   <button type="button" id="toast-undo" class="toast-undo">Undo</button>
 </div>
 
-<script src="js/ocr-extract.js?v=8a1"></script>
-<script src="js/barcode.js?v=8a1"></script>
-<script src="js/app.js?v=8a1"></script>
+<script src="js/ocr-extract.js?v=8b1"></script>
+<script src="js/barcode.js?v=8b1"></script>
+<script src="js/app.js?v=8b1"></script>
 </body>
 </html>

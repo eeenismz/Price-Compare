@@ -149,6 +149,15 @@
   var addedDoneBtn = document.getElementById('added-done');
   var addedNoteId = null; // the offer the "Offer added" line can undo
   var sheetLive = document.getElementById('sheet-live');
+  var appEl = document.querySelector('.app');
+  var viewerEl = document.getElementById('photo-viewer');
+  var viewerScroll = document.getElementById('viewer-scroll');
+  var viewerImg = document.getElementById('viewer-img');
+  var viewerStrip = document.getElementById('viewer-strip');
+  var viewerCloseBtn = document.getElementById('viewer-close');
+  var viewerReturnFocus = null;
+  var priceHintEl = document.getElementById('price-hint');
+  var priceHintViewBtn = document.getElementById('price-hint-view');
 
   // Screen-reader message. Cleared first so the same words twice in a row are still read out.
   function announce(msg) {
@@ -659,6 +668,7 @@
   // Escape closes the menu first, otherwise the phone sheet
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
+    if (!viewerEl.hidden) { closeViewer(); return; }
     if (!menuPanel.hidden) {
       closeMenu();
     } else if (sheetOpen && !isWide()) {
@@ -1408,6 +1418,7 @@
       (state === 'success' ? ' status-success' : '') +
       (state === 'failure' ? ' status-fail' : '');
     captureThumbEl.className = 'capture-thumb' + (processing ? ' is-processing' : '');
+    captureThumbEl.disabled = captureKind === 'barcode' || !ocrObjectUrl; // a barcode has no photo to show
     captureScanSweep.hidden = !processing;
     captureStatusDot.className = 'status-dot ' +
       (processing ? 'dot-processing' : state === 'success' ? 'dot-success' : 'dot-fail');
@@ -1427,6 +1438,7 @@
   // Back to Idle. Drops the thumbnail and every "from photo" flag. Typed values stay where they are.
   function showIdle() {
     clearPhotoFlags();
+    hidePriceHint();
     photoPrevUnit = null;
     fillPrevName = '';
     formBarcode = null;
@@ -1619,6 +1631,107 @@
     updatePreview();
   }
 
+  // ---------- "Price not read" hint ----------
+  // Outlines the empty Price box and offers the photo. It never focuses the field, so no keyboard pops up.
+  function showPriceHint() {
+    priceHintEl.hidden = false;
+    priceInput.closest('.field').classList.add('needs-check');
+  }
+
+  function hidePriceHint() {
+    priceHintEl.hidden = true;
+    priceInput.closest('.field').classList.remove('needs-check');
+  }
+
+  priceInput.addEventListener('input', function () {
+    if (priceInput.value !== '') hidePriceHint();
+  });
+  priceHintViewBtn.addEventListener('click', function () { openViewer(priceHintViewBtn); });
+
+  // ---------- Full-size photo viewer ----------
+  // Shows the attached photo with a strip of what was filled, so the fields can be checked against it.
+  function stripItem(label, value, missing) {
+    var span = document.createElement('span');
+    span.className = 'strip-item' + (missing ? ' strip-missing' : '');
+    if (label) {
+      var b = document.createElement('b');
+      b.textContent = label + ' ';
+      span.appendChild(b);
+    }
+    span.appendChild(document.createTextNode(value));
+    return span;
+  }
+
+  function fillViewerStrip() {
+    viewerStrip.textContent = '';
+    var name = nameInput.value.trim();
+    var price = priceInput.value;
+    var size = unitSizeInput.value;
+    var pack = parseInt(packCountInput.value, 10);
+    viewerStrip.appendChild(stripItem('', name ? (name.length > 48 ? name.slice(0, 47) + '…' : name) : 'No product name', !name));
+    viewerStrip.appendChild(price === '' ? stripItem('', 'Price not read', true)
+      : stripItem('Price', appCurrency + ' ' + Number(price).toLocaleString('en-US', { maximumFractionDigits: 2 }), false));
+    viewerStrip.appendChild(size === '' ? stripItem('', 'No size', true)
+      : stripItem('Size', size + ' ' + (getUnitMeasureValue() === 'piece' ? 'pc' : getUnitMeasureValue()), false));
+    if (pack > 1) viewerStrip.appendChild(stripItem('Pack', '×' + pack, false));
+  }
+
+  // returnTo = the button that opened it. A tap on iPhone doesn't focus buttons, so activeElement can't be used.
+  function openViewer(returnTo) {
+    if (!ocrObjectUrl) return;
+    viewerReturnFocus = returnTo || null;
+    viewerImg.src = ocrObjectUrl;
+    viewerImg.classList.remove('is-zoomed');
+    fillViewerStrip();
+    viewerEl.hidden = false;
+    appEl.inert = true; // the page behind can't be tabbed to or read while the viewer is up
+    dockEl.inert = true;
+    document.documentElement.classList.add('viewer-open');
+    viewerScroll.scrollTop = 0;
+    viewerScroll.scrollLeft = 0;
+    viewerCloseBtn.focus(); // a button, so no keyboard
+  }
+
+  function closeViewer() {
+    if (viewerEl.hidden) return;
+    viewerEl.hidden = true;
+    appEl.inert = false;
+    dockEl.inert = false;
+    document.documentElement.classList.remove('viewer-open');
+    viewerImg.removeAttribute('src');
+    if (viewerReturnFocus && document.body.contains(viewerReturnFocus) && !viewerReturnFocus.disabled) {
+      viewerReturnFocus.focus();
+    }
+    viewerReturnFocus = null;
+  }
+
+  captureThumbEl.addEventListener('click', function () { openViewer(captureThumbEl); });
+  viewerCloseBtn.addEventListener('click', closeViewer);
+
+  // Tap the photo: 2x zoom, keeping the tapped spot under the finger. Tap again: back to fit width.
+  viewerImg.addEventListener('click', function (e) {
+    var r = viewerImg.getBoundingClientRect();
+    var fx = (e.clientX - r.left) / r.width;
+    var fy = (e.clientY - r.top) / r.height;
+    viewerImg.classList.toggle('is-zoomed');
+    var nr = viewerImg.getBoundingClientRect();
+    viewerScroll.scrollLeft += (nr.left + fx * nr.width) - e.clientX;
+    viewerScroll.scrollTop += (nr.top + fy * nr.height) - e.clientY;
+  });
+
+  // A tap on the dark area around the photo closes it
+  viewerScroll.addEventListener('click', function (e) {
+    if (e.target === viewerScroll) closeViewer();
+  });
+
+  // Only one control in the viewer, so Tab stays on it
+  viewerEl.addEventListener('keydown', function (e) {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      viewerCloseBtn.focus();
+    }
+  });
+
   // Fill rules: only blank fields get filled, so typed values and the remembered product name are never overwritten
   function applyExtraction(ex) {
     fillSource = 'photo';
@@ -1659,6 +1772,7 @@
 
     updateUnitSizeWarning();
     updatePreview();
+    if (priceInput.value === '') showPriceHint(); // the one field that decides the winner: point at it
 
     if (filledCount === 0) {
       showFailure();
@@ -1681,6 +1795,7 @@
     ocrLastMode = mode;
     captureKind = 'photo';
     hideAddedNote(); // the next screenshot has started, so "Offer added" has done its job
+    hidePriceHint();
     barcodeEntryEl.hidden = true;
     stopBarcodeCamera();
     // A photo may be of a different product, and its card shows no barcode, so an earlier
