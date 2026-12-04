@@ -32,7 +32,7 @@ shipping fees, to find the actual cheapest option per unit.
   in another shop fills in instantly with the same name. A barcode seen for
   the first time is looked up in the free Open Food Facts database. Camera
   scanning uses the browser's built-in barcode reader: Chrome on Android and
-  desktop. Safari on iPhone and Firefox get the number field only.
+  macOS. Safari on iPhone, Firefox and Chrome on Windows get the number field only.
 - Photo entry: snap a shelf price tag, upload a screenshot of a shopping app
   (the picture button in the bottom bar goes straight there), or paste one,
   and the app fills in what it can read. Text is read in your own browser
